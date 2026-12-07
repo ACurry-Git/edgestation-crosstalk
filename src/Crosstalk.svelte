@@ -30,7 +30,6 @@
 	});
 	/** Columns of the people grid. */
 	const peopleCols = $derived(layout === 'strip2' || ((layout === 'strip' || layout === 'full') && size.cols >= 4) ? 3 : 2);
-	const maxPeople = $derived(layout === 'tiny' ? 3 : layout === 'tall' ? 4 + 2 * (size.rows - 1) : 6);
 
 	// ---- Talking to the helper.
 	let alive = true;
@@ -130,8 +129,39 @@
 
 	// ---- People and per-person volume.
 	const members = $derived(vs?.members ?? []);
-	const shown = $derived(members.length > maxPeople ? members.slice(0, maxPeople - 1) : members);
-	const more = $derived(members.length - shown.length);
+
+	// ---- How many people fit, and who gets a place when not everyone does.
+	/** The size of the area the people list may fill. */
+	let boxH = $state(0);
+	let boxW = $state(0);
+	/** Goes up each second, so people who stopped talking a moment ago keep their place a bit. */
+	let tick = $state(0);
+	const lastSpoke = new Map<string, number>();
+	$effect(() => {
+		const now = Date.now();
+		for (const m of members) if (m.speaking) lastSpoke.set(m.id, now);
+	});
+	/** How many tiles of `tile` px, `gap` apart, fit in `cols` columns of the list area. */
+	function capacity(cols: number, tile: number, gap: number) {
+		if (!boxH) return 6;
+		return cols * Math.max(1, Math.floor((boxH + gap) / (tile + gap)));
+	}
+	/**
+	 * The people to show in `cap` places, in call order. When not all fit, the last place says
+	 * "+N more", and whoever is talking, or talked in the last 4 seconds, is never left out.
+	 */
+	function visible(cap: number): { list: Member[]; more: number } {
+		void tick;
+		if (members.length <= cap) return { list: members, more: 0 };
+		const slots = Math.max(1, cap - 1);
+		const now = Date.now();
+		const active = (m: Member) => (m.speaking && !m.localMute) || now - (lastSpoke.get(m.id) ?? 0) < 4000;
+		const chosen = new Set<string>();
+		for (const m of members) if (active(m) && chosen.size < slots) chosen.add(m.id);
+		for (const m of members) if (!chosen.has(m.id) && chosen.size < slots) chosen.add(m.id);
+		const list = members.filter((m) => chosen.has(m.id));
+		return { list, more: members.length - list.length };
+	}
 	const talking = $derived(members.filter((m) => m.speaking && !m.localMute).length);
 	let selectedId = $state('');
 	let volumeOpen = $state(false);
@@ -221,6 +251,7 @@
 			size = cells(width, height);
 		});
 		ro.observe(root);
+		api.every(1000, () => tick++);
 		loop();
 		readMixer().catch(() => {});
 		const stop = api.audio.onChange(() => readMixer().catch(() => {}));
@@ -271,19 +302,27 @@
 	{#if !inCall}
 		<div class="empty">Join a voice channel in Discord to see who's there.</div>
 	{:else if names}
+		{@const list = layout === 'tall'}
+		{@const v = visible(capacity(cols, list ? s + 24 : s + 32, list ? 4 : 10))}
+		<div class="pbox" bind:clientHeight={boxH} bind:clientWidth={boxW}>
 		<div class="grid" style="grid-template-columns:repeat({cols},minmax(0,1fr))">
-			{#each shown as m (m.id)}
+			{#each v.list as m (m.id)}
 				<button class="person" class:sel={selected?.id === m.id && showVolume} onclick={() => pick(m)} aria-label={m.self ? m.name : `${m.name}: set volume`}>
 					{@render face(m, s)}
 					<span class="who"><span class="name" style="font-size:{fs}px">{m.self ? `${m.name} (you)` : m.name}</span><span class="state" class:talk={m.speaking && !m.localMute} style="font-size:{fs - 4}px">{statusOf(m)}</span></span>
 				</button>
 			{/each}
-			{#if more > 0}<div class="person more" style="font-size:{fs}px">+{more} more</div>{/if}
+			{#if v.more > 0}<div class="person more" style="font-size:{fs}px">+{v.more} more</div>{/if}
+		</div>
 		</div>
 	{:else}
-		<div class="grid faces" style="grid-template-columns:repeat({cols},minmax(0,1fr))">
-			{#each shown as m (m.id)}<button class="bare" onclick={() => pick(m)} aria-label={m.name}>{@render face(m, s)}</button>{/each}
-			{#if more > 0}<span class="morebadge" style="width:{s + 16}px;height:{s + 16}px">+{more}</span>{/if}
+		{@const fc = boxW ? Math.max(1, Math.floor((boxW + 6) / (s + 18))) : cols}
+		{@const v = visible(capacity(fc, s + 12, 6))}
+		<div class="pbox" bind:clientHeight={boxH} bind:clientWidth={boxW}>
+		<div class="grid faces" style="grid-template-columns:repeat({fc},minmax(0,1fr))">
+			{#each v.list as m (m.id)}<button class="bare" onclick={() => pick(m)} aria-label={m.name}>{@render face(m, s)}</button>{/each}
+			{#if v.more > 0}<span class="morebadge" style="width:{s + 12}px;height:{s + 12}px">+{v.more}</span>{/if}
+		</div>
 		</div>
 	{/if}
 {/snippet}
@@ -367,7 +406,7 @@
 		<div class="col fill">
 			<div class="head">
 				<span class="title" style="font-size:18px">{vs?.channel?.name ?? 'Not in voice'}</span>
-				{#if inCall}<span class="stack">{#each members.slice(0, 3) as m (m.id)}{@render face(m, 26)}{/each}</span>{/if}
+				{#if inCall}<span class="stack">{#each visible(4).list.slice(0, 4) as m (m.id)}{@render face(m, 26)}{/each}</span>{/if}
 			</div>
 			<div class="row fill">{@render muteBtn(0, true, 19, 44)}{@render deafBtn(0, true, 19, 44)}</div>
 		</div>
@@ -544,6 +583,14 @@
 		display: grid;
 		gap: 10px;
 		align-content: start;
+	}
+	.pbox {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.fill > .pbox {
+		height: 100%;
 	}
 	.list {
 		overflow: hidden;
