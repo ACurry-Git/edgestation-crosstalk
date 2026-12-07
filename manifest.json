@@ -1,0 +1,48 @@
+{
+	"$schema": "./node_modules/@edgestation/sdk/manifest.schema.json",
+	"name": "Crosstalk",
+	"version": "0.1.0",
+	"description": "Voice controls for the Discord desktop app: who's in your call and who's talking, mute, deafen, hold to talk, per-person volume, game vs voice balance and leave. Needs the small Crosstalk helper app running on the same PC.",
+	"author": "ACurry-Git",
+	"main": "dist/main.js",
+	"icon": "icon.svg",
+	"size": {
+		"w": 2,
+		"h": 2
+	},
+	"permissions": ["fetch", "audio"],
+	"settings": [
+		{
+			"key": "clientId",
+			"label": "Discord app Client ID",
+			"type": "text",
+			"placeholder": "From your app's OAuth2 page"
+		},
+		{
+			"key": "clientSecret",
+			"label": "Discord app Client Secret",
+			"type": "text",
+			"secret": true,
+			"placeholder": "From your app's OAuth2 page"
+		},
+		{
+			"key": "colors",
+			"label": "Colors",
+			"type": "select",
+			"default": "blue",
+			"options": [
+				{ "value": "blue", "label": "Match EdgeStation" },
+				{ "value": "mint", "label": "Mint" }
+			]
+		},
+		{
+			"key": "game",
+			"label": "Game for the balance slider",
+			"type": "select",
+			"default": "",
+			"options": [{ "value": "", "label": "None" }],
+			"source": "audioApps"
+		}
+	],
+	"minAppVersion": "0.12.0"
+}

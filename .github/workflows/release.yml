@@ -1,0 +1,61 @@
+name: Release
+
+# Every push to main that raises "version" in manifest.json publishes release v<version> with
+# the assets the install script and EdgeStation read: manifest.json, widget.zip and the helper.
+# Pushing a tag such as v1.0.1 does the same for that tag.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pick the release tag
+        id: tag
+        run: |
+          tag="v$(jq -r .version manifest.json)"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest version $tag" >&2; exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" != tag ] && gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag exists already; raise the version to publish a new one."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/setup-node@v5
+        if: steps.tag.outputs.skip != 'true'
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v6
+        if: steps.tag.outputs.skip != 'true'
+        with:
+          go-version-file: helper/go.mod
+      - name: Build the widget
+        if: steps.tag.outputs.skip != 'true'
+        run: npm ci && npm run check && npm run build && zip -r widget.zip manifest.json dist icon.svg LICENSE
+      - name: Build the helper for Windows
+        if: steps.tag.outputs.skip != 'true'
+        working-directory: helper
+        run: |
+          go vet ./...
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H=windowsgui -s -w" -o ../crosstalk-helper.exe .
+      - name: Publish
+        if: steps.tag.outputs.skip != 'true'
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" manifest.json widget.zip crosstalk-helper.exe install.ps1 --clobber
+          else
+            gh release create "$tag" manifest.json widget.zip crosstalk-helper.exe install.ps1 --target "$GITHUB_SHA" --title "Crosstalk $tag" --generate-notes
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
