@@ -234,7 +234,6 @@
 
 	const ready = $derived(helperUp === true && vs?.status === 'ready');
 	const inCall = $derived(ready && !!vs?.channel);
-	const compactButtons = $derived(layout === 'tiny' || layout === 'tall' || layout === 'strip' || layout === 'full');
 </script>
 
 {#snippet micIcon(off: boolean, s: number)}
@@ -310,7 +309,7 @@
 {#snippet deafBtn(h: number, vertical: boolean, fs: number, icon: number)}
 	<button class="big" class:off={vs?.deaf} class:vertical style={h ? `height:${h}px` : ''} onclick={() => vs && act({ op: 'deaf', value: !vs.deaf })} aria-pressed={vs?.deaf}>
 		{@render headIcon(!!vs?.deaf, icon)}
-		<span class="lbl"><span style="font-size:{fs}px">{vs?.deaf ? 'Deafened' : 'Sound on'}</span>{#if !compactButtons || layout === 'full'}<span class="hint">Mutes everyone for you</span>{/if}</span>
+		<span class="lbl"><span style="font-size:{fs}px">{vs?.deaf ? 'Deafened' : 'Sound on'}</span><span class="hint">{vs?.deaf ? 'Tap to hear' : 'Tap to deafen'}</span></span>
 	</button>
 {/snippet}
 
@@ -675,12 +674,11 @@
 	.lbl {
 		display: flex;
 		flex-direction: column;
+		align-items: center;
 		gap: 2px;
 		font-weight: 600;
 		min-width: 0;
-	}
-	.vertical .lbl {
-		align-items: center;
+		text-align: center;
 	}
 	.hint {
 		font-size: 13px;

@@ -1,7 +1,7 @@
 {
 	"$schema": "./node_modules/@edgestation/sdk/manifest.schema.json",
 	"name": "Crosstalk",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Voice controls for the Discord desktop app: who's in your call and who's talking, mute, deafen, hold to talk, per-person volume, game vs voice balance and leave. Needs the small Crosstalk helper app running on the same PC.",
 	"author": "ACurry-Git",
 	"main": "dist/main.js",
