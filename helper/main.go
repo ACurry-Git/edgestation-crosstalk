@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-const version = "0.1.2"
+const version = "0.2.0"
 
 // Port is where the widget finds the helper. Keep it in step with src/helper.ts.
 const defaultPort = 47615

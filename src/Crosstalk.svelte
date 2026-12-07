@@ -11,7 +11,6 @@
 	const clientSecret = String(api.settings.clientSecret ?? '').trim();
 	const theme = api.settings.colors === 'mint' ? 'mint' : 'blue';
 	const game = String(api.settings.game ?? '');
-	const btnLayout = String(api.settings.btnLayout ?? '');
 
 	/** The helper's last answer. `null` until it first answers. */
 	let vs = $state<VoiceState | null>(null);
@@ -438,41 +437,17 @@
 			<div class="row" style="height:96px">{@render muteBtn(96, false, 19, 34)}{@render deafBtn(96, false, 19, 34)}</div>
 			<div class="row">{@render balanceBox(true)}<div class="lw" style="width:130px">{@render leaveBtn(0)}</div></div>
 		</div>
-	{:else if btnLayout === 'a'}
-		<div class="col fill">
-			{@render header(true, true, 26)}
-			<div class="fill">{@render people(peopleCols, 52, 18, true)}</div>
-			{#if showVolume}{@render volumeBar()}{/if}
-		</div>
-		<div class="col side" style="width:{size.cols >= 4 ? 360 : 330}px">
-			{#if warn}<div class="warn" role="status">You're talking while muted. Hold Mute to talk.</div>{/if}
-			<div class="row" style="height:150px">{@render muteBtn(150, true, 19, 34)}{@render deafBtn(150, true, 19, 34)}</div>
-			{@render balanceBox(true)}
-			<div class="lw" style="margin-top:auto">{@render leaveBtn(56)}</div>
-		</div>
-	{:else if btnLayout === 'b'}
+	{:else}
 		<div class="col fill">
 			{@render header(true, true, 26)}
 			<div class="fill">{@render people(size.cols >= 4 ? 4 : 3, 52, 18, true)}</div>
 			{#if showVolume}{@render volumeBar()}{/if}
+			{#if warn}<div class="warn" role="status">You're talking while muted. Hold Mute to talk.</div>{/if}
 			<div class="row" style="height:96px">
-				<div class="row" style="width:{size.cols >= 4 ? 592 : 592}px;flex:0 0 auto">{@render muteBtn(96, false, 19, 34)}{@render deafBtn(96, false, 19, 34)}</div>
+				<div class="row" style="width:{size.cols >= 4 ? 592 : 520}px;flex:0 0 auto">{@render muteBtn(96, false, 19, 34)}{@render deafBtn(96, false, 19, 34)}</div>
 				{@render balanceBox(true)}
 				<div class="lw" style="width:130px">{@render leaveBtn(0)}</div>
 			</div>
-		</div>
-	{:else}
-		<div class="col fill">
-			{@render header(true, true, 26)}
-			<div class="fill">{@render people(peopleCols, 52, 18, true)}</div>
-			{#if showVolume}{@render volumeBar()}{/if}
-		</div>
-		<div class="col side" style="width:{size.cols >= 4 ? 320 : 300}px">
-			{#if warn}<div class="warn" role="status">You're talking while muted. Hold Mute to talk.</div>{/if}
-			{@render muteBtn(warn ? 120 : 150, false, 21, 36)}
-			{@render deafBtn(warn ? 120 : 150, false, 21, 36)}
-			{@render balanceBox(true)}
-			{@render leaveBtn(56)}
 		</div>
 	{/if}
 	{#if ready && layout !== 'full' && showVolume}{@render volumeBar()}{/if}
@@ -729,6 +704,16 @@
 		background: var(--ct-surface2);
 		color: var(--ct-text);
 		transition: background 0.12s;
+	}
+	.big:not(.vertical) {
+		position: relative;
+		padding: 0 56px;
+	}
+	.big:not(.vertical) > :global(svg) {
+		position: absolute;
+		left: 18px;
+		top: 50%;
+		transform: translateY(-50%);
 	}
 	.big.vertical {
 		flex-direction: column;
